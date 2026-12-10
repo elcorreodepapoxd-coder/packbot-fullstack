@@ -1,0 +1,63 @@
+# PackBot Render Blueprint
+# Create the Static Site, Express Web Service, and PostgreSQL database together.
+# During initial Blueprint setup, supply the two public URLs and the secrets requested.
+services:
+  - type: web
+    name: packbot-api-micky
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm run db:setup && npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: packbot-db-micky
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: CORS_ORIGIN
+        sync: false
+      - key: ROBOT_ID
+        value: packbot-01
+      - key: ROBOT_API_KEY
+        generateValue: true
+      - key: ROBOT_ONLINE_WINDOW_SECONDS
+        value: '30'
+      - key: DB_POOL_MAX
+        value: '5'
+      - key: SEED_ADMIN_EMAIL
+        value: admin@packbot.local
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_OPERATOR_EMAIL
+        value: operator@packbot.local
+      - key: SEED_OPERATOR_PASSWORD
+        sync: false
+
+  - type: web
+    name: packbot-frontend-micky
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+
+databases:
+  - name: packbot-db-micky
+    databaseName: packbot
+    user: packbot
+    region: oregon
+    plan: free
+    postgresMajorVersion: '16'
+    ipAllowList: []

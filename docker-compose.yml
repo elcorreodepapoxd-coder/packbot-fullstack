@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: packbot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: packbot
+      POSTGRES_USER: packbot
+      POSTGRES_PASSWORD: packbot_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - packbot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U packbot -d packbot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  packbot_pgdata:
