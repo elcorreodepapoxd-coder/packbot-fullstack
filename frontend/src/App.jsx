@@ -9,6 +9,7 @@ import {
 import { CATEGORIES } from './data/seed';
 import { api, getAuthToken, setAuthToken } from './services/api';
 import { CategoryBadge, EmptyState, Field, Modal, PageHeading, PrimaryButton, SearchBox, StatCard, StatusBadge } from './components/UI';
+import DevModePage from './DevMode';
 
 const currentTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const makeId = (prefix) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
@@ -111,6 +112,7 @@ const navItems = [
   { id: 'packages', label: 'Packages', icon: Package, group: 'INVENTORY' },
   { id: 'processes', label: 'Processes', icon: Activity, group: 'OPERATIONS' },
   { id: 'robot', label: 'Robot control', icon: Cpu, group: 'OPERATIONS', admin: true },
+  { id: 'developer', label: 'Developer mode', icon: Command, group: 'OPERATIONS', admin: true },
   { id: 'users', label: 'Users', icon: Users, group: 'ADMINISTRATION', admin: true },
 ];
 
@@ -193,8 +195,14 @@ function BookIcon() { return <span className="icon-glyph">▥</span>; }
 function ToyIcon() { return <span className="icon-glyph">◇</span>; }
 function RowMenu({ onEdit, onDelete }) { const [open, setOpen] = useState(false); return <div className="row-menu-wrap"><button className="row-action" onClick={() => setOpen(!open)} aria-label="Row actions"><MoreHorizontal size={17} /></button>{open && <><div className="menu-dismiss" onClick={() => setOpen(false)} /><div className="row-menu"><button onClick={() => { setOpen(false); onEdit(); }}>Edit</button><button className="danger-text" onClick={() => { setOpen(false); onDelete(); }}>Delete</button></div></>}</div>; }
 
-function PackagesPage({ data, setData }) {
+function PackagesPage({ data, setData, prefillRfid, onPrefillUsed }) {
   const [query, setQuery] = useState(''); const [category, setCategory] = useState('ALL'); const [modal, setModal] = useState(null); const [draft, setDraft] = useState({ rfid: '', productIds: [] }); const [error, setError] = useState('');
+  // Opened from Developer mode with a freshly read RFID tag: start a new package with it.
+  useEffect(() => {
+    if (!prefillRfid) return;
+    setDraft({ rfid: prefillRfid, productIds: [] }); setError(''); setModal({ mode: 'new' });
+    onPrefillUsed();
+  }, [prefillRfid]);
   const filtered = data.packages.filter((p) => (category === 'ALL' || p.category === category) && `${p.id} ${p.rfid} ${p.category}`.toLowerCase().includes(query.toLowerCase()));
   const productCategory = draft.productIds.length ? data.products.find((p) => p.id === draft.productIds[0])?.category : null;
   const selectableProducts = data.products.filter((p) => !productCategory || p.category === productCategory || draft.productIds.includes(p.id));
@@ -378,6 +386,8 @@ function AuthenticatedApp({ user, onLogout }) {
   const { data, setData, loading, syncError, refresh } = usePackbotData(role === 'Administrator');
   const [active, setActive] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [prefillRfid, setPrefillRfid] = useState('');
+  const registerUid = (uid) => { setPrefillRfid(uid); setActive('packages'); };
   const visibleItems = navItems.filter((item) => !item.admin || role === 'Administrator');
   useEffect(() => {
     if (!visibleItems.some((item) => item.id === active)) setActive('dashboard');
@@ -388,7 +398,8 @@ function AuthenticatedApp({ user, onLogout }) {
   const activeItem = navItems.find((item) => item.id === active) || navItems[0];
   const renderPage = () => {
     if (active === 'products') return <ProductsPage data={data} setData={setData} />;
-    if (active === 'packages') return <PackagesPage data={data} setData={setData} />;
+    if (active === 'packages') return <PackagesPage data={data} setData={setData} prefillRfid={prefillRfid} onPrefillUsed={() => setPrefillRfid('')} />;
+    if (active === 'developer' && role === 'Administrator') return <DevModePage onRegisterUid={registerUid} />;
     if (active === 'processes') return <ProcessesPage data={data} />;
     if (active === 'robot' && role === 'Administrator') return <RobotPage data={data} setData={setData} onRefresh={refresh} />;
     if (active === 'users' && role === 'Administrator') return <UsersPage data={data} setData={setData} />;

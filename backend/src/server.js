@@ -4,6 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import apiRouter from './routes/api.js';
+import debugRouter from './routes/debug.js';
 import { pool } from './db/pool.js';
 
 dotenv.config();
@@ -47,6 +48,7 @@ app.get('/api/health', async (_req, res, next) => {
     res.json({ status: 'ok', service: 'packbot-api', timestamp: new Date().toISOString() });
   } catch (error) { next(error); }
 });
+app.use('/api', debugRouter);
 app.use('/api', apiRouter);
 app.use((_req, res) => res.status(404).json({ message: 'Endpoint not found.' }));
 app.use((error, _req, res, _next) => {
